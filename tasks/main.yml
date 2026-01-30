@@ -1,0 +1,113 @@
+---
+# tasks file for network_configuration
+- name: Enable Spoof protection (reverse-path filter)
+  ansible.posix.sysctl:
+    name: "net.ipv4.conf.{{ item }}.rp_filter"
+    value: 1
+    state: present
+    reload: true
+  loop: "{{ network_configuration_ipv4_interfaces }}"
+
+- name: Log martian packets
+  ansible.posix.sysctl:
+    name: "net.ipv4.conf.{{ item }}.log_martians"
+    value: 1
+    state: present
+    reload: true
+  loop: "{{ network_configuration_ipv4_interfaces }}"
+
+- name: Do not accept ICMP redirects
+  ansible.posix.sysctl:
+    name: "net.ipv4.conf.{{ item }}.accept_redirects"
+    value: 0
+    state: present
+    reload: true
+  loop: "{{ network_configuration_ipv4_interfaces }}"
+
+- name: Do not accept ICMP redirects (IPv6)
+  when: network_configuration_ipv6
+  ansible.posix.sysctl:
+    name: "net.ipv6.conf.{{ item }}.accept_redirects"
+    value: 0
+    state: present
+    reload: true
+  loop: "{{ network_configuration_ipv6_interfaces }}"
+
+- name: Do not send ICMP redirects
+  ansible.posix.sysctl:
+    name: "net.ipv4.conf.{{ item }}.send_redirects"
+    value: 0
+    state: present
+    reload: true
+  loop: "{{ network_configuration_ipv4_interfaces }}"
+
+- name: Enable SYN cookies
+  ansible.posix.sysctl:
+    name: "net.ipv4.tcp_syncookies"
+    value: 1
+    state: present
+    reload: true
+
+- name: Limit ICMP rate
+  ansible.posix.sysctl:
+    name: "{{ item.line }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop:
+    - line: "net.ipv4.icmp_ratelimit"
+      value: 100
+    - line: "net.ipv4.icmp_ratemask"
+      value: 255
+
+- name: Limit ICMP rate (IPv6)
+  when: network_configuration_ipv6
+  ansible.posix.sysctl:
+    name: "{{ item.line }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop:
+    - line: "net.ipv6.icmp.ratelimit"
+      value: 100
+    - line: "net.ipv6.icmp.ratemask"
+      value: 255
+
+- name: Configure TCP parameters for performance
+  ansible.posix.sysctl:
+    name: "{{ item.line }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop:
+    - line: "net.ipv4.tcp_fastopen"
+      value: 3
+    - line: "net.ipv4.tcp_keepalive_time"
+      value: 600
+    - line: "net.ipv4.tcp_keepalive_probes"
+      value: 4
+    - line: "net.ipv4.tcp_keepalive_intvl"
+      value: 30
+    - line: "net.ipv4.tcp_synack_retries"
+      value: 2
+    - line: "net.ipv4.tcp_timestamps"
+      value: 1
+    - line: "net.ipv4.tcp_tw_reuse"
+      value: 1
+    - line: "net.ipv4.tcp_max_syn_backlog"
+      value: 4096
+    - line: "net.ipv4.tcp_fin_timeout"
+      value: 15
+    - line: "net.ipv4.tcp_low_latency"
+      value: 1
+
+- name: Increase limit for open file descriptors
+  ansible.builtin.lineinfile:
+    path: /etc/security/limits.conf
+    line: "{{ item }}"
+    insertbefore: "^# End of file"
+    mode: '0644'
+    create: true
+  loop:
+    - "* soft nofile 65536"
+    - "* hard nofile 65536"

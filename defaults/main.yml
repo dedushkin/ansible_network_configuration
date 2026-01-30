@@ -1,0 +1,14 @@
+---
+# defaults file for network_configuration
+
+network_configuration_ipv4_interfaces:
+  - all
+  - default
+  - eth0
+
+network_configuration_ipv6_interfaces:
+  - all
+  - default
+  - eth0
+
+network_configuration_ipv6: true
